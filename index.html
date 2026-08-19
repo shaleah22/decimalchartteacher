@@ -1,0 +1,1869 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Signed Decimals — Column Drill</title>
+<style>
+  :root{
+    --paper:#f2f5f8;
+    --card:#ffffff;
+    --ink:#16212e;
+    --ink-soft:#5a6b7d;
+    --rule:#c8d4e0;
+    --rule-soft:#e3eaf1;
+    --plus:#0f766e;
+    --plus-bg:#e6f4f1;
+    --minus:#b3261e;
+    --minus-bg:#fbeceb;
+    --accent:#2f4fd8;
+    --accent-bg:#e8ecfd;
+    --ok:#0f766e;
+    --bad:#b3261e;
+    --amber:#b26a00;
+    --cell:40px;
+    --cellh:44px;
+    --cellfs:22px;
+    --opw:34px;
+    --pointw:14px;
+    --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, Consolas, monospace;
+  }
+
+  *{box-sizing:border-box;}
+
+  body{
+    margin:0;
+    padding:14px 12px 48px;
+    background:
+      linear-gradient(var(--rule-soft) 1px, transparent 1px) 0 0/100% 28px,
+      var(--paper);
+    font-family:"Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    color:var(--ink);
+    display:flex;
+    justify-content:center;
+  }
+
+  .sheet{
+    width:100%;
+    max-width:min(1680px, 99vw);
+    background:var(--card);
+    border:1px solid var(--rule);
+    border-radius:14px;
+    box-shadow:0 10px 30px rgba(22,33,46,.08);
+    overflow:hidden;
+  }
+
+  /* ---------- top bar ---------- */
+  .topbar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    padding:14px 20px;
+    border-bottom:1px solid var(--rule);
+    background:#fbfcfe;
+    flex-wrap:wrap;
+  }
+  .title{font-size:16px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft);}
+  .topbar-right{display:flex;align-items:center;gap:10px;}
+  .score{font-size:17px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;}
+  button.btn{
+    font:inherit;font-size:14px;font-weight:600;
+    padding:9px 15px;border-radius:8px;
+    border:1px solid var(--rule);background:#fff;color:var(--ink);
+    cursor:pointer;
+  }
+  button.btn:hover{background:var(--accent-bg);border-color:var(--accent);}
+  button.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;}
+  button.btn.primary:hover{filter:brightness(1.08);}
+  :focus-visible{outline:3px solid var(--accent);outline-offset:2px;}
+
+  /* ---------- problem ---------- */
+  .stage{padding:20px 22px;}
+  /* the problem itself is the thing you drag — there is only ever one copy */
+  .expr{
+    font-family:var(--mono);
+    font-size:clamp(26px,3.6vw,56px);
+    font-weight:700;
+    letter-spacing:.02em;
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    justify-content:center;
+    gap:6px;
+    min-height:60px;
+    padding:8px 4px;
+  }
+  .term{
+    padding:5px 9px;
+    border-radius:9px;
+    border:2px solid transparent;
+    white-space:nowrap;
+    user-select:none;
+    transition:background .12s,color .12s,border-color .12s,opacity .12s;
+  }
+  .term.live{cursor:grab;border-color:var(--rule-soft);}
+  .term.live:hover{border-color:var(--accent);background:var(--accent-bg);color:var(--accent);}
+  .term.live:active{cursor:grabbing;transform:scale(.97);}
+  .term.picked{
+    background:var(--accent);border-color:var(--accent);color:#fff;
+    box-shadow:0 0 0 4px var(--accent-bg);
+  }
+  .term.cancelled{
+    opacity:.32;text-decoration:line-through;
+    color:var(--ink-soft);border-color:transparent;
+  }
+  .term.sent-plus{opacity:.5;color:var(--plus);background:var(--plus-bg);border-color:transparent;}
+  .term.sent-minus{opacity:.5;color:var(--minus);background:var(--minus-bg);border-color:transparent;}
+  .expr-hint{
+    text-align:center;font-size:13px;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--ink-soft);min-height:16px;margin:0 0 4px;
+  }
+  .step{
+    text-align:center;
+    font-size:16px;
+    color:var(--ink-soft);
+    max-width:900px;
+    margin:6px auto 18px;
+    line-height:1.5;
+  }
+  .step b{color:var(--ink);}
+
+  /* ---------- submit card ---------- */
+  .submit-card{
+    display:none;
+    padding:28px 22px 26px;
+    border-top:1px solid var(--rule);
+    background:#fbfcfe;
+  }
+  .submit-card.show{display:block;}
+  .submit-card h2{
+    margin:0 0 6px;font-size:21px;color:var(--ok);
+    text-align:center;
+  }
+  .submit-card .sub-note{
+    margin:0 0 4px;text-align:center;font-size:14px;color:var(--ink-soft);
+  }
+  .recap{
+    display:flex;gap:26px;flex-wrap:wrap;justify-content:center;
+    margin:16px auto 20px;padding:14px 0;max-width:520px;
+    border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);
+  }
+  .recap div{
+    font-size:11.5px;text-transform:uppercase;letter-spacing:.1em;
+    color:var(--ink-soft);text-align:center;
+  }
+  .recap b{
+    display:block;font-family:var(--mono);font-size:26px;
+    color:var(--ink);margin-top:4px;letter-spacing:-.01em;
+  }
+  .recap b.pb{color:var(--amber);}
+  #gform{max-width:420px;margin:0 auto;}
+  #gform label{
+    display:block;font-size:12px;font-weight:700;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--ink-soft);margin-bottom:5px;
+  }
+  #gform input[type=text],#gform input[type=number]{
+    width:100%;font:inherit;font-size:16px;
+    padding:10px 12px;margin-bottom:14px;
+    border:1.5px solid var(--rule);border-radius:8px;background:#fff;color:var(--ink);
+  }
+  #gform input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-bg);}
+  .submit-btn{
+    width:100%;font:inherit;font-size:16px;font-weight:700;
+    background:var(--ok);color:#fff;border:none;
+    padding:13px;border-radius:8px;cursor:pointer;
+  }
+  .submit-btn:hover{filter:brightness(1.08);}
+  #formFeedback{margin-top:12px;text-align:center;font-size:15px;}
+  .card-foot{text-align:center;margin-top:18px;}
+
+  /* ---------- columns ---------- */
+  .columns{display:flex;gap:20px;align-items:flex-start;}
+  .col{
+    flex:1 1 0;min-width:0;
+    border:1.5px solid var(--rule);
+    border-radius:12px;
+    overflow:hidden;
+    background:#fff;
+  }
+  .col-head{
+    padding:11px 16px;
+    font-size:17px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+  }
+  .col[data-col="plus"] .col-head{background:var(--plus-bg);color:var(--plus);}
+  .col[data-col="minus"] .col-head{background:var(--minus-bg);color:var(--minus);}
+  .col-head .sign{font-family:var(--mono);font-size:26px;line-height:1;}
+  .col-body{padding:16px 10px 14px;display:flex;flex-direction:column;align-items:center;gap:10px;min-height:150px;overflow-x:auto;}
+  .col.droppable{cursor:pointer;}
+  .col.droppable:hover,.col.hover{box-shadow:inset 0 0 0 3px var(--accent-bg);}
+  .col.hover{border-color:var(--accent);}
+  .col-note{font-size:15px;color:var(--ink-soft);text-align:center;line-height:1.45;}
+  .col-total{
+    font-family:var(--mono);font-size:clamp(26px,2.8vw,46px);font-weight:700;
+    padding:10px 24px;border-radius:999px;margin-top:8px;
+    letter-spacing:-.01em;line-height:1.15;
+    white-space:nowrap;max-width:100%;
+  }
+  .col-total .tl{
+    font-family:"Segoe UI", system-ui, sans-serif;
+    font-size:.36em;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
+    opacity:.75;margin-right:.5em;vertical-align:.28em;
+  }
+  .col[data-col="plus"] .col-total{background:var(--plus-bg);color:var(--plus);}
+  .col[data-col="minus"] .col-total{background:var(--minus-bg);color:var(--minus);}
+
+  /* ---------- the stack grid ---------- */
+  .stack{display:inline-block;}
+  .srow{display:flex;align-items:stretch;}
+  .cell{
+    width:var(--cell);height:var(--cellh);
+    display:flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-size:var(--cellfs);font-weight:600;
+    line-height:1;
+  }
+  .cell.point{width:var(--pointw);}
+  .cell.op{width:var(--opw);font-size:calc(var(--cellfs)*.88);color:var(--ink-soft);}
+  .cell.annex{color:#b3c1d0;}          /* zeros annexed to line the decimals up */
+  .srow.from-plus .cell:not(.annex){color:var(--plus);}
+  .srow.from-minus .cell:not(.annex){color:var(--minus);}
+  .srow.from-plus .cell.op,.srow.from-minus .cell.op{color:var(--ink-soft);}
+  .srow.carry .cell{height:calc(var(--cellh)*.6);}
+  .srow.carry .cell.point{height:calc(var(--cellh)*.6);}
+  .srow.rule .cell{border-top:max(2.5px, calc(var(--cell)*.055)) solid var(--ink);}
+  .decimal-spine{background:linear-gradient(var(--rule-soft),var(--rule-soft));}
+
+  input.box{
+    width:calc(var(--cell) - max(6px, var(--cell)*.16));
+    height:calc(var(--cellh) - max(6px, var(--cellh)*.16));
+    text-align:center;
+    font-family:var(--mono);font-size:calc(var(--cellfs)*.96);font-weight:700;
+    color:var(--ink);
+    border:1.5px solid var(--rule);border-radius:6px;
+    background:#fff;
+    padding:0;
+  }
+  input.box::placeholder{color:#cfd9e4;}
+  input.box:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-bg);}
+  input.box.ok{border-color:var(--ok);background:#eef8f5;color:var(--ok);}
+  input.box.bad{border-color:var(--bad);background:#fdeeed;color:var(--bad);}
+  input.box.carry{
+    width:calc(var(--cell)*.62);height:calc(var(--cellh)*.5);
+    font-size:calc(var(--cellfs)*.58);
+    border-style:dashed;color:var(--amber);
+    background:#fffdf6;
+  }
+  input.box.carry.ok{border-style:solid;border-color:var(--amber);background:#fff6e5;color:var(--amber);}
+  input.box.regroup{
+    width:calc(var(--cell)*.78);height:calc(var(--cellh)*.5);
+    font-size:calc(var(--cellfs)*.58);
+    border-style:dashed;color:var(--amber);background:#fffdf6;
+  }
+  input.box.regroup.ok{border-style:solid;border-color:var(--amber);background:#fff6e5;}
+  input.box:disabled{background:#f4f7fa;color:var(--ink-soft);border-style:solid;}
+
+  .legend{font-size:13px;color:var(--ink-soft);text-align:center;margin-top:6px;max-width:100%;}
+
+  /* ---------- final step ---------- */
+  .final{margin-top:22px;border-top:1px solid var(--rule);padding-top:18px;display:none;}
+  .final.show{display:block;}
+  .final-head{
+    text-align:center;font-size:16px;font-weight:700;
+    letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft);
+    margin-bottom:4px;
+  }
+  .final-body{display:flex;flex-direction:column;align-items:stretch;gap:12px;}
+  .signrow.hidden{display:none;}
+  .signrow{display:flex;align-items:center;gap:12px;font-size:18px;color:var(--ink-soft);flex-wrap:wrap;justify-content:center;}
+  .signq{
+    font-weight:700;color:var(--accent);
+    background:var(--accent-bg);
+    padding:9px 18px;border-radius:999px;
+  }
+  .signq:focus{outline:none;}
+  .signbtn{
+    font-family:var(--mono);font-size:26px;font-weight:700;
+    width:58px;height:48px;border-radius:8px;cursor:pointer;
+    border:1.5px solid var(--rule);background:#fff;color:var(--ink);
+  }
+  .signbtn.on{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .signbtn.ok{background:var(--ok);border-color:var(--ok);color:#fff;}
+  .signbtn.bad{border-color:var(--bad);color:var(--bad);background:#fdeeed;}
+
+  .shortcut{
+    border:1.5px dashed var(--amber);
+    background:#fffdf7;
+    border-radius:12px;
+    padding:18px 22px;
+    max-width:1100px;
+    margin:0 auto 6px;
+  }
+  .shortcut-note{font-size:16px;line-height:1.55;color:var(--ink);margin:0 0 10px;}
+  .shortcut-note.center{text-align:center;color:var(--ink-soft);margin-bottom:8px;}
+  .shortcut-grid{display:flex;flex-direction:column;align-items:center;gap:2px;margin-top:12px;}
+  .shortcut-arrow{
+    font-size:14px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--amber);margin:12px 0 8px;
+  }
+  .substack{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;}
+  .regroup-prompt{
+    font-size:17px;font-weight:600;color:var(--amber);
+    text-align:center;max-width:900px;margin:6px auto 0;min-height:22px;line-height:1.45;
+  }
+  .cell.struck{color:#9fb0c0;text-decoration:line-through;text-decoration-thickness:2px;}
+  .srow.hairline .cell{height:0;}
+  input.box.mid{border-style:solid;border-color:var(--amber);background:#fff2d6;color:var(--amber);}
+
+  /* ---------- type-your-own bar ---------- */
+  .compose{
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    padding:12px 20px;
+    border-bottom:1px solid var(--rule);
+    background:#fff;
+  }
+  .compose label{
+    font-size:12px;font-weight:700;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--ink-soft);
+  }
+  input.expr-input{
+    flex:1 1 240px;min-width:0;
+    font-family:var(--mono);font-size:16px;font-weight:600;color:var(--ink);
+    padding:9px 12px;
+    border:1.5px solid var(--rule);border-radius:8px;background:#fbfcfe;
+  }
+  input.expr-input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-bg);}
+  input.expr-input::placeholder{color:#aebccb;font-weight:500;}
+  .compose-hint{
+    flex-basis:100%;margin:0;
+    font-size:12.5px;line-height:1.45;color:var(--ink-soft);
+  }
+  .compose-hint.err{color:var(--bad);font-weight:600;}
+
+  .feedback{
+    margin:18px auto 0;max-width:900px;text-align:center;
+    font-size:18px;font-weight:700;min-height:26px;line-height:1.5;
+  }
+  .feedback.good{color:var(--ok);}
+  .feedback.bad{color:var(--bad);}
+  .feedback.tip{color:var(--ink-soft);font-weight:500;}
+
+  @media (max-width:860px){
+    .columns{flex-direction:column;}
+    .stage{padding:16px 12px;}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;}}
+</style>
+</head>
+<body>
+
+<main class="sheet">
+  <div class="topbar">
+    <div class="title">Signed decimals · column method</div>
+    <div class="topbar-right">
+      <span class="score" id="score">Solved: 0 / 5</span>
+      <button class="btn" id="submitEarlyBtn">Submit progress</button>
+      <button class="btn" id="newBtn">New problem</button>
+    </div>
+  </div>
+
+  <div class="compose" id="compose">
+    <label for="exprInput">Your problem</label>
+    <input class="expr-input" id="exprInput" type="text" autocomplete="off" spellcheck="false"
+           placeholder="-4.7 + 12 - (-3.25) + 0.8">
+    <button class="btn primary" id="startBtn">Start this one</button>
+    <p class="compose-hint" id="exprHint">Any chain of additions and subtractions. Wrap a negative in brackets — 5 - (-2.5) — and press Enter to start.</p>
+  </div>
+
+  <div class="stage" id="drill">
+    <p class="expr-hint" id="exprHint2"></p>
+    <div class="expr" id="expr"></div>
+    <p class="step" id="step"></p>
+
+    <div class="columns">
+      <section class="col" data-col="plus" id="col-plus">
+        <div class="col-head"><span>Total Positives</span><span class="sign">+</span></div>
+        <div class="col-body" id="body-plus"></div>
+      </section>
+      <section class="col" data-col="minus" id="col-minus">
+        <div class="col-head"><span>Total Negatives</span><span class="sign">−</span></div>
+        <div class="col-body" id="body-minus"></div>
+      </section>
+    </div>
+
+    <section class="final" id="final">
+      <div class="final-head">Step 4 · Combine the two totals</div>
+      <p class="step" id="finalStep">The bigger total goes on top. Subtract the smaller one from it, then decide the sign.</p>
+      <div class="final-body" id="finalBody"></div>
+    </section>
+
+    <div class="feedback" id="feedback"></div>
+  </div>
+
+  <div class="submit-card" id="submitCard">
+    <h2 id="submitHead">5 Completed Problems!</h2>
+    <p class="sub-note" id="submitNote">Enter your period and name to submit.</p>
+    <div class="recap" id="recap"></div>
+    <iframe name="hidden_iframe" id="hidden_iframe" style="display:none;" onload="if(submitted){showSubmittedMessage();}"></iframe>
+    <form action="https://docs.google.com/forms/d/e/1FAIpQLSe4_Gnrq1zyrttA3lSgrVBtMkaVaoMim31ByzoH-orxmfDB2A/formResponse" method="POST" target="hidden_iframe" id="gform">
+      <label for="studentPeriod">Period</label>
+      <input type="number" id="studentPeriod" placeholder="e.g. 3" min="1" max="10" required>
+      <label for="lastName">Last name</label>
+      <input type="text" id="lastName" placeholder="Last name" autocomplete="family-name" required>
+      <label for="firstName">First name</label>
+      <input type="text" id="firstName" placeholder="First name" autocomplete="given-name" required>
+      <input type="hidden" id="studentName" name="entry.1899284808" value="">
+      <input type="hidden" id="formScore" name="entry.1974610095" value="">
+      <button type="submit" class="submit-btn">Submit Results</button>
+    </form>
+    <div id="formFeedback"></div>
+    <div class="card-foot">
+      <button class="btn" id="keepGoingBtn">Keep drilling</button>
+    </div>
+  </div>
+</main>
+
+<script>
+const DRILL_NAME = "Signed Decimals";
+const TARGET_CORRECT = 5;
+let submitted = false;
+function showSubmittedMessage(){
+  document.getElementById('formFeedback').innerHTML =
+    '<span style="color:var(--ok);font-weight:700;">Successfully submitted! You may now close this page.</span>';
+  document.getElementById('gform').style.display = 'none';
+}
+
+/* ============================================================
+   number helpers
+   ============================================================ */
+function decimalsOf(v){
+  const s = String(v);
+  if (s.indexOf('e') > -1) return 4;
+  const i = s.indexOf('.');
+  return i < 0 ? 0 : s.length - i - 1;
+}
+function randInt(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+function pretty(v){ return String(v); }
+
+/* digits of `scaled` laid into `places` slots, index 0 = rightmost place.
+   null means "blank" (this number has no digit that far left). */
+function digitArray(scaled, places, maxDec){
+  const s = String(scaled).padStart(maxDec+1, '0');
+  const arr = new Array(places).fill(null);
+  for (let k = 0; k < s.length && k < places; k++){
+    arr[k] = Number(s[s.length-1-k]);
+  }
+  return arr;
+}
+
+/* ============================================================
+   models: column addition + final subtraction
+   ============================================================ */
+function buildAddModel(values){
+  const maxDec = values.length ? Math.max(...values.map(decimalsOf)) : 0;
+  const scale  = Math.round(Math.pow(10, maxDec));
+  const scaled = values.map(v => Math.round(v*scale));
+  const totalScaled = scaled.reduce((a,b)=>a+b, 0);
+
+  let intDigits = 1;
+  values.forEach(v => { intDigits = Math.max(intDigits, String(Math.floor(Math.abs(v))).length); });
+  intDigits = Math.max(intDigits, String(Math.floor(totalScaled/scale)).length);
+
+  const places = intDigits + maxDec;
+  const rows = values.map((v,i)=>({
+    value: v,
+    ownDec: decimalsOf(v),
+    digits: digitArray(scaled[i], places, maxDec)
+  }));
+
+  const carries = new Array(places).fill(0);
+  let carry = 0;
+  for (let j = 0; j < places; j++){
+    let s = carry;
+    rows.forEach(r => { s += (r.digits[j] || 0); });
+    carry = Math.floor(s/10);
+    if (j+1 < places) carries[j+1] = carry;
+  }
+
+  return {
+    maxDec, scale, places, intDigits, rows, carries,
+    totalDigits: digitArray(totalScaled, places, maxDec),
+    total: totalScaled/scale
+  };
+}
+
+function buildSubModel(top, bottom){
+  const maxDec = Math.max(decimalsOf(top), decimalsOf(bottom));
+  const scale  = Math.round(Math.pow(10, maxDec));
+  const t = Math.round(top*scale), b = Math.round(bottom*scale);
+  const intDigits = Math.max(1, String(Math.floor(t/scale)).length);
+  const places = intDigits + maxDec;
+
+  const topD = digitArray(t, places, maxDec);
+  const botD = digitArray(b, places, maxDec);
+  const eff  = new Array(places).fill(0);
+  const res  = new Array(places).fill(0);
+  const borrowIn = new Array(places).fill(false);   // this place received 10
+  const lends    = new Array(places).fill(false);   // this place gave 1 to its right
+
+  let borrow = 0;
+  for (let j = 0; j < places; j++){
+    lends[j] = (borrow === 1);
+    let tj = (topD[j] || 0) - borrow;
+    const bj = botD[j] || 0;
+    if (tj < bj){ tj += 10; borrow = 1; borrowIn[j] = true; } else { borrow = 0; }
+    eff[j] = tj;
+    res[j] = tj - bj;
+  }
+  /* A place that is 0, receives 10 and passes 1 straight on is just a stop on
+     someone else's borrow chain. Anywhere else, receiving 10 means a borrow
+     genuinely starts at that place. */
+  const midChain    = new Array(places).fill(false);
+  const freshBorrow = new Array(places).fill(false);
+  let zeroRun = 0;
+  for (let j = 0; j < places; j++){
+    midChain[j] = borrowIn[j] && lends[j] && (topD[j] || 0) === 0;
+    freshBorrow[j] = borrowIn[j] && !midChain[j];
+    if (midChain[j]) zeroRun++;
+  }
+  const anyBorrow = borrowIn.some(Boolean);
+
+  let ms = -1;
+  for (let j = places-1; j >= 0; j--){ if (res[j] !== 0){ ms = j; break; } }
+  const optional = new Array(places).fill(false);
+  for (let j = places-1; j > Math.max(maxDec, ms); j--) optional[j] = true;
+
+  return { maxDec, scale, places, intDigits, topD, botD, eff, res, optional,
+           borrowIn, lends, midChain, freshBorrow, zeroRun, anyBorrow,
+           top, bottom, tScaled: t, bScaled: b,
+           diff: (t-b)/scale };
+}
+
+/* ============================================================
+   problem generation
+   ============================================================ */
+function randMagnitude(){
+  const r = Math.random();
+  let d;
+  if (r < 0.24) d = 0;
+  else if (r < 0.48) d = 1;
+  else if (r < 0.72) d = 2;
+  else if (r < 0.89) d = 3;
+  else d = 4;
+
+  if (d === 0) return randInt(1, 60);
+
+  const pow = Math.pow(10, d);
+  const intPart = Math.random() < 0.45 ? 0 : randInt(1, 40);
+  let frac;
+  do { frac = randInt(1, pow-1); } while (frac % 10 === 0);   // keeps exactly d decimals
+  return parseFloat((intPart + frac/pow).toFixed(d));
+}
+
+function generateProblem(){
+  /* aim for a zeros-heavy subtraction now and then so the shortcut gets practised */
+  const wantZeros = Math.random() < 0.22;
+  for (let attempt = 0; attempt < 600; attempt++){
+    const n = randInt(3,5);
+    /* split the signs as evenly as the count allows, so neither column is a freebie */
+    const pos = Math.random() < 0.5 ? Math.floor(n/2) : Math.ceil(n/2);
+    const signs = [];
+    for (let i = 0; i < n; i++) signs.push(i < pos ? 1 : -1);
+    for (let i = signs.length-1; i > 0; i--){
+      const j = randInt(0,i); const t = signs[i]; signs[i] = signs[j]; signs[j] = t;
+    }
+    let terms = signs.map(sg => ({ mag: randMagnitude(), sign: sg }));
+
+    // sometimes plant an exact opposite pair so cancelling is worth checking for
+    if (n >= 4 && Math.random() < 0.30){
+      const ip = terms.findIndex(t => t.sign > 0);
+      const im = terms.findIndex(t => t.sign < 0);
+      if (ip > -1 && im > -1) terms[im].mag = terms[ip].mag;
+    }
+
+    for (let i = terms.length-1; i > 0; i--){
+      const j = randInt(0,i); const t = terms[i]; terms[i] = terms[j]; terms[j] = t;
+    }
+
+    const net = terms.reduce((a,t)=> a + t.sign*t.mag, 0);
+    if (Math.abs(net) < 0.00005) continue;
+    if (!terms.some(t=>t.sign>0) || !terms.some(t=>t.sign<0)) continue;
+
+    if (wantZeros && attempt < 520){
+      const tp = buildAddModel(terms.filter(t=>t.sign>0).map(t=>t.mag)).total;
+      const tn = buildAddModel(terms.filter(t=>t.sign<0).map(t=>t.mag)).total;
+      if (!worthShortcut(buildSubModel(Math.max(tp,tn), Math.min(tp,tn)))) continue;
+    }
+
+    // build display forms
+    const items = terms.map((t,i)=>{
+      const val = parseFloat((t.sign*t.mag).toFixed(4));
+      let type = 'plain';
+      if (i > 0){
+        const r = Math.random();
+        if (t.sign < 0 && r < 0.16) type = 'plusNeg';       // + (-x)  → belongs in −
+        else if (t.sign > 0 && r < 0.16) type = 'minusNeg'; // − (-x)  → belongs in +
+      }
+      let chip, exprTail;
+      if (type === 'plusNeg'){
+        chip = '+ (−' + pretty(t.mag) + ')';
+        exprTail = '+ (−' + pretty(t.mag) + ')';
+      } else if (type === 'minusNeg'){
+        chip = '− (−' + pretty(t.mag) + ')';
+        exprTail = '− (−' + pretty(t.mag) + ')';
+      } else {
+        chip = (t.sign > 0 ? '+' : '−') + pretty(t.mag);
+        exprTail = (t.sign > 0 ? '+ ' : '− ') + pretty(t.mag);
+      }
+      return {
+        id: 'it'+i, val, mag: t.mag, type, chip, exprTail,
+        target: val > 0 ? 'plus' : 'minus',
+        cancelled: false, placed: null
+      };
+    });
+
+    const expr = items.map((it,i)=>{
+      if (i === 0) return (it.val < 0 ? '−' : '') + pretty(it.mag);
+      return it.exprTail;
+    }).join(' ');
+
+    return { items, expr, net: parseFloat(net.toFixed(4)) };
+  }
+  return generateProblem();
+}
+
+/* ============================================================
+   typed-in problems
+   ------------------------------------------------------------
+   Reads something like  -4.7 + 12 - (-3.25) + 0.8  and builds the
+   same {items, expr, net} shape the generator returns.
+   ============================================================ */
+function buildItems(terms){
+  return terms.map((t, i) => {
+    const val = parseFloat((((t.op === '-') ? -1 : 1) * (t.neg ? -1 : 1) * t.mag).toFixed(6));
+    let type = 'plain';
+    if (t.neg) type = (t.op === '-') ? 'minusNeg' : 'plusNeg';
+
+    let chip, exprTail;
+    if (type === 'plusNeg'){
+      chip = '+ (−' + pretty(t.mag) + ')';
+      exprTail = chip;
+    } else if (type === 'minusNeg'){
+      chip = '− (−' + pretty(t.mag) + ')';
+      exprTail = chip;
+    } else {
+      chip = (val > 0 ? '+' : '−') + pretty(t.mag);
+      exprTail = (val > 0 ? '+ ' : '− ') + pretty(t.mag);
+    }
+    return {
+      id: 'it' + i, val, mag: t.mag, type, chip, exprTail,
+      target: val > 0 ? 'plus' : 'minus',
+      cancelled: false, placed: null
+    };
+  });
+}
+
+function parseExpression(raw){
+  const s = String(raw)
+    .replace(/[−–—‒]/g, '-')     /* every kind of dash people paste in */
+    .replace(/[\[\{]/g, '(')
+    .replace(/[\]\}]/g, ')')
+    .replace(/\u00a0/g, ' ')
+    .trim();
+
+  if (!s) throw 'Type an expression first, then press Enter.';
+  if (/[^0-9+\-().\s]/.test(s)) throw 'Use numbers, + and −, decimal points and brackets only.';
+
+  let i = 0;
+  const skip = () => { while (i < s.length && /\s/.test(s[i])) i++; };
+  const readNumber = () => {
+    const m = /^(\d+(\.\d+)?|\.\d+)/.exec(s.slice(i));
+    if (!m) throw 'Expected a number after each + or −.';
+    i += m[0].length;
+    const dec = (m[0].split('.')[1] || '').length;
+    if (dec > 4) throw 'Keep numbers to 4 decimal places or fewer.';
+    const v = parseFloat(m[0]);
+    if (v === 0) throw 'Leave out any term that is just 0.';
+    if (v >= 100000) throw 'Keep each number under 100000 so the grid still fits.';
+    return v;
+  };
+
+  const terms = [];
+  let first = true;
+  while (true){
+    skip();
+    if (i >= s.length) break;
+
+    let op = '+';
+    if (s[i] === '+' || s[i] === '-'){ op = s[i]; i++; }
+    else if (!first) throw 'Put a + or − between the numbers.';
+    skip();
+
+    let neg = false, paren = false;
+    if (s[i] === '('){ paren = true; i++; skip(); }
+    if (s[i] === '+' || s[i] === '-'){ neg = (s[i] === '-'); i++; skip(); }
+
+    const mag = readNumber();
+    if (paren){
+      skip();
+      if (s[i] !== ')') throw 'A bracket was opened but never closed.';
+      i++;
+    }
+    terms.push({op, neg, mag});
+    first = false;
+
+    skip();
+    if (i < s.length && s[i] !== '+' && s[i] !== '-') throw 'Put a + or − between the numbers.';
+  }
+
+  if (!terms.length) throw 'Type an expression first, then press Enter.';
+  if (terms.length > 8) throw 'Eight numbers is the most this sheet can lay out.';
+
+  const items = buildItems(terms);
+
+  /* refuse anything the column grid cannot hold */
+  const maxDec = Math.max(...items.map(it => decimalsOf(it.mag)));
+  const posSum = items.filter(it => it.val > 0).reduce((a,it) => a + it.mag, 0);
+  const negSum = items.filter(it => it.val < 0).reduce((a,it) => a + it.mag, 0);
+  const intDigits = String(Math.floor(Math.max(posSum, negSum, 1))).length;
+  if (intDigits + maxDec > 10) throw 'That works out too wide for the grid — try smaller numbers.';
+
+  const expr = items.map((it, k) => {
+    if (k > 0) return it.exprTail;
+    return it.type === 'plain'
+      ? (it.val < 0 ? '−' : '') + pretty(it.mag)
+      : it.chip;
+  }).join(' ');
+
+  const net = parseFloat(items.reduce((a,it) => a + it.val, 0).toFixed(6));
+  return { items, expr, net };
+}
+
+function setHint(msg, isErr){
+  const el = $('exprHint');
+  if (!el) return;
+  el.textContent = msg;
+  el.className = 'compose-hint' + (isErr ? ' err' : '');
+}
+const DEFAULT_HINT = 'Any chain of additions and subtractions. Wrap a negative in brackets — 5 - (-2.5) — and press Enter to start.';
+
+function startCustom(){
+  const input = $('exprInput');
+  try {
+    const prob = parseExpression(input.value);
+    setHint(DEFAULT_HINT, false);
+    newProblem(prob);
+    input.blur();
+  } catch (err){
+    setHint(typeof err === 'string' ? err : 'That expression did not read as a sum.', true);
+    input.focus();
+    input.select();
+  }
+}
+
+/* ============================================================
+   state
+   ============================================================ */
+const S = {
+  prob:null, picked:null, stage:'place',
+  placed:{plus:[], minus:[]},
+  models:{plus:null, minus:null},
+  done:{plus:false, minus:false},
+  totals:{plus:0, minus:0},
+  fin:null, finished:false, score:0,
+  misses:0, slips:0, clean:0, endless:false, roundOver:false
+};
+
+const $ = id => document.getElementById(id);
+
+function say(msg, kind){
+  const f = $('feedback');
+  f.textContent = msg || '';
+  f.className = 'feedback' + (kind ? ' ' + kind : '');
+}
+
+const STEPS = {
+  place:'<b>Step 1</b> — tap two parts of the problem that are exact opposites (like +3.5 and −3.5) to cancel them. <b>Step 2</b> — drag every other part into the column where it belongs.',
+  solve:'<b>Step 3</b> — add each column by place value, right to left. Write carries in the small dashed boxes on top. The answer line is the column total.',
+  final:'<b>Step 4</b> — the totals are stacked for you, bigger on top. Subtract, regroup in the dashed boxes when you need to, then choose the sign.'
+};
+function setStep(){ $('step').innerHTML = STEPS[S.stage]; }
+
+/* ============================================================
+   new problem
+   ============================================================ */
+function newProblem(prob){
+  S.prob = prob || generateProblem();
+  const input = $('exprInput');
+  if (input && !prob) input.value = S.prob.expr;   /* random ones are editable too */
+  S.picked = null; S.stage = 'place';
+  S.placed = {plus:[], minus:[]};
+  S.models = {plus:null, minus:null};
+  S.done = {plus:false, minus:false};
+  S.totals = {plus:0, minus:0};
+  S.fin = null; S.finished = false; S.finalOrder = []; S.finalPos = -1;
+  S.misses = 0;
+
+  $('final').className = 'final';
+  $('finalBody').innerHTML = '';
+  say('');
+  setStep();
+  renderExpr();
+  renderColumn('plus');
+  renderColumn('minus');
+  hintPairs();
+}
+
+/* one wrong entry anywhere in a problem costs it its "clean" mark */
+function miss(){ S.misses++; S.slips++; }
+
+/* ============================================================
+   the problem itself is the set of draggable parts
+   ------------------------------------------------------------
+   Each term of the expression is its own tile. There is no second
+   copy of the problem: a tile that has been sent to a column stays
+   in place, tinted with that column's colour, so the original
+   expression still reads left to right.
+   ============================================================ */
+function termText(it, i){
+  if (i === 0 && it.type === 'plain') return (it.val < 0 ? '−' : '') + pretty(it.mag);
+  if (i === 0) return it.chip;
+  return it.exprTail;
+}
+
+function renderExpr(){
+  const host = $('expr');
+  host.innerHTML = '';
+  const live = (S.stage === 'place');
+
+  S.prob.items.forEach((it, i) => {
+    const el = document.createElement('span');
+    let cls = 'term';
+    if (it.cancelled)        cls += ' cancelled';
+    else if (it.placed)      cls += ' sent-' + it.placed;
+    else if (live)           cls += ' live' + (S.picked === it.id ? ' picked' : '');
+    el.className = cls;
+    el.textContent = termText(it, i);
+    el.dataset.id = it.id;
+
+    if (live && !it.cancelled && !it.placed){
+      el.draggable = true;
+      el.title = 'Drag me to a column, or tap my opposite to cancel';
+      el.addEventListener('dragstart', e => {
+        S.picked = it.id;
+        e.dataTransfer.setData('text/plain', it.id);
+        e.dataTransfer.effectAllowed = 'move';
+      });
+      el.addEventListener('click', () => pickTerm(it.id));
+    }
+    host.appendChild(el);
+  });
+
+  const hint = $('exprHint2');
+  if (hint){
+    const left = S.prob.items.filter(it => !it.cancelled && it.placed === null).length;
+    hint.textContent = live
+      ? (left + (left === 1 ? ' part left to sort' : ' parts left to sort'))
+      : 'Every part is sorted';
+  }
+}
+
+function pickTerm(id){
+  if (S.stage !== 'place') return;
+  const it = S.prob.items.find(x => x.id === id);
+  if (!it || it.cancelled) return;
+
+  if (S.picked === id){ S.picked = null; renderExpr(); say(''); hintPairs(); return; }
+
+  if (S.picked){
+    const other = S.prob.items.find(x => x.id === S.picked);
+    if (other && Math.abs(other.val + it.val) < 0.00005){
+      it.cancelled = true; other.cancelled = true;
+      S.picked = null;
+      renderExpr();
+      say('Nice — ' + other.chip + ' and ' + it.chip + ' are opposites, so they cancel to zero.', 'good');
+      checkAllPlaced();
+      return;
+    }
+  }
+  S.picked = id;
+  renderExpr();
+  say('Picked ' + it.chip + '. Now tap the + or − column, or tap its opposite to cancel it.', 'tip');
+}
+
+function placeChip(id, col){
+  if (S.stage !== 'place') return;
+  const it = S.prob.items.find(x => x.id === id);
+  if (!it || it.cancelled || it.placed) return;
+
+  if (it.target !== col){
+    miss();
+    if (it.type === 'minusNeg')
+      say('Not quite. Subtracting a negative, − (−' + pretty(it.mag) + '), is the same as adding ' + pretty(it.mag) + ' — it goes in the + column.', 'bad');
+    else if (it.type === 'plusNeg')
+      say('Not quite. Adding a negative, + (−' + pretty(it.mag) + '), still makes the amount go down — it goes in the − column.', 'bad');
+    else if (it.val < 0)
+      say('Not quite. ' + it.chip + ' is negative, so it belongs in the − column.', 'bad');
+    else
+      say('Not quite. ' + it.chip + ' is positive, so it belongs in the + column.', 'bad');
+    return;
+  }
+
+  it.placed = col;
+  S.placed[col].push(it.id);
+  S.picked = null;
+  say('');
+  renderExpr();
+  renderColumn(col);
+  checkAllPlaced();
+  hintPairs();
+}
+
+function checkAllPlaced(){
+  const left = S.prob.items.filter(it => !it.cancelled && it.placed === null);
+  if (left.length) return;
+  S.stage = 'solve';
+  setStep();
+  renderExpr();
+  renderColumn('plus');
+  renderColumn('minus');
+  maybeOpenFinal();
+  if (S.stage !== 'final') focusFirstUnfinished();
+}
+
+function hintPairs(){
+  if (S.stage !== 'place' || S.picked) return;
+  const live = S.prob.items.filter(it => !it.cancelled && it.placed === null);
+  for (let i = 0; i < live.length; i++)
+    for (let j = i+1; j < live.length; j++)
+      if (Math.abs(live[i].val + live[j].val) < 0.00005){
+        say('Look closely — two parts of this problem are exact opposites. Tap them both to cancel them out.', 'tip');
+        return;
+      }
+}
+
+/* ============================================================
+   grid rendering helpers
+   ============================================================ */
+function cellSeq(model){
+  const seq = [];
+  for (let j = model.places-1; j >= 0; j--){
+    seq.push({t:'d', j:j});
+    if (model.maxDec > 0 && j === model.maxDec) seq.push({t:'p'});
+  }
+  return seq;
+}
+function mkCell(cls, text){
+  const d = document.createElement('div');
+  d.className = 'cell' + (cls ? ' ' + cls : '');
+  if (text !== undefined && text !== null) d.textContent = text;
+  return d;
+}
+function mkRow(cls){
+  const d = document.createElement('div');
+  d.className = 'srow' + (cls ? ' ' + cls : '');
+  return d;
+}
+function mkBox(cls, maxlen){
+  const i = document.createElement('input');
+  i.type = 'text';
+  i.inputMode = 'numeric';
+  i.autocomplete = 'off';
+  i.maxLength = maxlen || 1;
+  i.className = 'box' + (cls ? ' ' + cls : '');
+  return i;
+}
+
+/* ============================================================
+   size a grid to the space it has
+   ------------------------------------------------------------
+   A four-digit sum on a projector should not be drawn at the same
+   size as a ten-digit one on a phone. Each stack measures the box
+   it landed in and picks the largest cell that still fits, so wide
+   screens buy bigger digits instead of wider margins.
+   ============================================================ */
+const CELL_MIN = 22;
+
+function fitStack(el, places, hasPoint, maxCell, rowUnits){
+  el.dataset.places = places;
+  el.dataset.point  = hasPoint ? '1' : '';
+  el.dataset.max    = maxCell || 92;
+  el.dataset.rows   = rowUnits || 0;
+  applyFit(el);
+}
+
+function applyFit(el){
+  const host = el.parentElement;
+  if (!host) return;
+  const cs = getComputedStyle(host);
+  const avail = host.clientWidth
+              - parseFloat(cs.paddingLeft || 0)
+              - parseFloat(cs.paddingRight || 0)
+              - 6;
+  if (!(avail > 0)) return;                 /* hidden right now — leave it alone */
+
+  const places   = Number(el.dataset.places) || 1;
+  const hasPoint = !!el.dataset.point;
+  const maxCell  = Number(el.dataset.max) || 92;
+
+  /* op column is .85 of a cell, the decimal point .35 */
+  const units = places + 0.85 + (hasPoint ? 0.35 : 0);
+  let cell = Math.floor(avail / units);
+  cell = Math.min(cell, maxCell);
+
+  /* a tall stack must not run off the bottom of the screen either */
+  const rows = Number(el.dataset.rows) || 0;
+  if (rows > 0){
+    const vh = window.innerHeight || 900;
+    cell = Math.min(cell, Math.floor((vh * 0.55) / (rows * 1.1)));
+  }
+  cell = Math.max(CELL_MIN, cell);
+
+  el.style.setProperty('--cell',   cell + 'px');
+  el.style.setProperty('--cellh',  Math.round(cell * 1.10) + 'px');
+  el.style.setProperty('--cellfs', Math.round(cell * 0.56) + 'px');
+  el.style.setProperty('--opw',    Math.round(cell * 0.85) + 'px');
+  el.style.setProperty('--pointw', Math.round(cell * 0.35) + 'px');
+}
+
+function refitAll(){
+  document.querySelectorAll('[data-places]').forEach(applyFit);
+}
+let fitTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(fitTimer);
+  fitTimer = setTimeout(refitAll, 80);
+});
+
+/* shared keyboard movement across an array of inputs (index = place, 0 = rightmost) */
+function wireNav(el, place, sums, carries){
+  el.addEventListener('keydown', e => {
+    const isCarry = el.classList.contains('carry') || el.classList.contains('regroup');
+    if (e.key === 'ArrowLeft'){ e.preventDefault(); focusAt(isCarry?carries:sums, place+1); }
+    else if (e.key === 'ArrowRight'){ e.preventDefault(); focusAt(isCarry?carries:sums, place-1); }
+    else if (e.key === 'ArrowUp'){ e.preventDefault(); focusAt(carries, place); }
+    else if (e.key === 'ArrowDown'){ e.preventDefault(); focusAt(sums, place); }
+    else if (e.key === 'Backspace' && el.value === ''){ e.preventDefault(); focusAt(isCarry?carries:sums, place-1); }
+  });
+}
+function focusAt(arr, place){
+  if (!arr || place < 0 || place >= arr.length) return;
+  const el = arr[place];
+  if (el && !el.disabled){ el.focus(); el.select(); }
+}
+
+/* ============================================================
+   a column: stacked addends + carry row + total row
+   ============================================================ */
+function renderColumn(col){
+  const body = $('body-' + col);
+  body.innerHTML = '';
+  const card = $('col-' + col);
+  card.classList.toggle('droppable', S.stage === 'place');
+
+  const values = S.placed[col].map(id => Math.abs(S.prob.items.find(x=>x.id===id).val));
+
+  if (!values.length){
+    const note = document.createElement('div');
+    note.className = 'col-note';
+    if (S.stage === 'place'){
+      note.textContent = 'Drop the ' + (col === 'plus' ? 'positive' : 'negative') + ' numbers here.';
+    } else {
+      note.textContent = 'Nothing landed here, so this total is 0.';
+      S.done[col] = true;
+      S.totals[col] = 0;
+      S.models[col] = null;
+      setTimeout(maybeOpenFinal, 0);
+    }
+    body.appendChild(note);
+    return;
+  }
+
+  const m = buildAddModel(values);
+  S.models[col] = m;
+  S.totals[col] = m.total;
+
+  const stack = document.createElement('div');
+  stack.className = 'stack';
+  const seq = cellSeq(m);
+  const live = (S.stage !== 'place');
+
+  /* one number on its own is already the total — nothing to add up */
+  if (live && values.length === 1){
+    const row = mkRow('');
+    row.appendChild(mkCell('op'));
+    seq.forEach(c => {
+      if (c.t === 'p'){ row.appendChild(mkCell('point decimal-spine', '.')); return; }
+      const d = m.rows[0].digits[c.j];
+      row.appendChild(mkCell('', d === null ? '' : String(d)));
+    });
+    stack.appendChild(row);
+    body.appendChild(stack);
+    fitStack(stack, m.places, m.maxDec > 0, 96, 1.8);
+    m.sums = []; m.carryEls = []; m.order = [];
+    const note = document.createElement('div');
+    note.className = 'col-note';
+    note.textContent = 'Only one number here, so it is already the total.';
+    body.appendChild(note);
+    S.done[col] = true;
+    markColumnDone(col);
+    setTimeout(maybeOpenFinal, 0);
+    return;
+  }
+
+  const sums = new Array(m.places).fill(null);
+  const carryEls = new Array(m.places).fill(null);
+
+  /* carry row */
+  const cRow = mkRow('carry');
+  cRow.appendChild(mkCell('op'));
+  seq.forEach(c => {
+    if (c.t === 'p'){ cRow.appendChild(mkCell('point decimal-spine')); return; }
+    const cell = mkCell('');
+    if (live && c.j >= 1 && m.places > 1){
+      const box = mkBox('carry', 1);
+      box.title = 'carry into this place';
+      box.addEventListener('input', () => onCarry(col, c.j, box, m, sums, carryEls));
+      wireNav(box, c.j, sums, carryEls);
+      carryEls[c.j] = box;
+      cell.appendChild(box);
+    }
+    cRow.appendChild(cell);
+  });
+  stack.appendChild(cRow);
+
+  /* addend rows */
+  m.rows.forEach((r, idx) => {
+    const row = mkRow('');
+    const last = (idx === m.rows.length-1);
+    row.appendChild(mkCell('op', last ? '+' : ''));
+    seq.forEach(c => {
+      if (c.t === 'p'){ row.appendChild(mkCell('point decimal-spine', '.')); return; }
+      const d = r.digits[c.j];
+      const annexed = (c.j < m.maxDec - r.ownDec);
+      row.appendChild(mkCell(annexed ? 'annex' : '', d === null ? '' : String(d)));
+    });
+    stack.appendChild(row);
+  });
+
+  /* total row */
+  const tRow = mkRow('rule');
+  tRow.appendChild(mkCell('op'));
+  seq.forEach(c => {
+    if (c.t === 'p'){ tRow.appendChild(mkCell('point decimal-spine', '.')); return; }
+    const cell = mkCell('');
+    if (live){
+      const box = mkBox('', 1);
+      box.placeholder = '·';
+      box.addEventListener('input', () => onSum(col, c.j, box, m, sums, carryEls));
+      wireNav(box, c.j, sums, carryEls);
+      sums[c.j] = box;
+      cell.appendChild(box);
+    } else {
+      cell.textContent = '';
+    }
+    tRow.appendChild(cell);
+  });
+  stack.appendChild(tRow);
+
+  body.appendChild(stack);
+  fitStack(stack, m.places, m.maxDec > 0, 96, m.rows.length + 2.2);
+  m.sums = sums; m.carryEls = carryEls;
+  m.order = live ? buildAddOrder(m) : [];
+
+  const legend = document.createElement('div');
+  legend.className = 'legend';
+  legend.textContent = m.maxDec > 0
+    ? 'Faded zeros were annexed so the decimal points line up.'
+    : 'Whole numbers only in this column.';
+  body.appendChild(legend);
+
+  if (live && S.done[col]) markColumnDone(col);
+}
+
+/* The order a person actually writes in: for each place, right to left, the
+   carry it produces (only when there is one), then the digit of the answer. */
+function buildAddOrder(m){
+  const order = [];
+  for (let j = 0; j < m.places; j++){
+    const carryOut = (j+1 < m.places) ? m.carries[j+1] : 0;
+    if (carryOut > 0 && m.carryEls[j+1]) order.push(m.carryEls[j+1]);
+    if (m.sums[j]) order.push(m.sums[j]);
+  }
+  return order;
+}
+
+function nextIn(order, from){
+  const start = order.indexOf(from) + 1;
+  for (let k = start; k < order.length; k++){
+    const el = order[k];
+    if (el && !el.disabled && !el.classList.contains('ok')) return el;
+  }
+  return null;
+}
+
+/* move on: rest of this column, then the other column, then the final step */
+function advanceFrom(col, box){
+  const m = S.models[col];
+  let el = m && m.order ? nextIn(m.order, box) : null;
+  if (!el){
+    const other = col === 'plus' ? 'minus' : 'plus';
+    const om = S.models[other];
+    if (om && om.order && !S.done[other]) el = nextIn(om.order, null);
+  }
+  if (el){ el.focus(); el.select(); return true; }
+  return false;
+}
+
+function focusFirstUnfinished(){
+  for (const col of ['plus','minus']){
+    const m = S.models[col];
+    if (!m || !m.order || S.done[col]) continue;
+    const el = nextIn(m.order, null);
+    if (el){ el.focus(); el.select(); return true; }
+  }
+  return false;
+}
+
+function onCarry(col, place, box, m, sums, carryEls){
+  box.value = box.value.replace(/\D/g,'').slice(-1);
+  box.classList.remove('ok','bad');
+  if (box.value === ''){ recheckColumn(col); return; }
+  if (Number(box.value) === m.carries[place]){
+    box.classList.add('ok');
+    say('');
+    recheckColumn(col);
+    advanceFrom(col, box);
+    return;
+  }
+  box.classList.add('bad');
+  box.select();
+  miss();
+  say('Check that carry. Add the digits in the column to its right — the carry is how many whole tens you made there.', 'bad');
+  recheckColumn(col);
+}
+
+function onSum(col, place, box, m, sums, carryEls){
+  box.value = box.value.replace(/\D/g,'').slice(-1);
+  box.classList.remove('ok','bad');
+  if (box.value === ''){ recheckColumn(col); return; }
+
+  if (Number(box.value) === m.totalDigits[place]){
+    box.classList.add('ok');
+    say('');
+    recheckColumn(col);
+    advanceFrom(col, box);
+    return;
+  } else {
+    box.classList.add('bad');
+    box.select();
+    miss();
+    const carryIn = m.carries[place];
+    const carryBoxEmpty = carryEls[place] && carryEls[place].value === '';
+    if (carryIn > 0 && carryBoxEmpty){
+      say('Close — but did you carry? There is a ' + carryIn + ' coming into this place from the column on the right.', 'bad');
+    } else {
+      let s = carryIn;
+      const parts = [];
+      m.rows.forEach(r => { if (r.digits[place] !== null){ parts.push(r.digits[place]); s += r.digits[place]; } });
+      say('Add this place again: ' + (carryIn ? carryIn + ' (carried) + ' : '') + parts.join(' + ') +
+          '. Write the ones digit here and carry the rest.', 'bad');
+    }
+  }
+  recheckColumn(col);
+}
+
+function recheckColumn(col){
+  const m = S.models[col];
+  if (!m || !m.sums) return;
+  const allOk = m.sums.every(b => b && b.classList.contains('ok'));
+  const noBadCarry = m.carryEls.every(b => !b || !b.classList.contains('bad'));
+  if (allOk && noBadCarry && !S.done[col]){
+    S.done[col] = true;
+    markColumnDone(col);
+    maybeOpenFinal();
+  }
+}
+
+function markColumnDone(col){
+  const m = S.models[col];
+  if (m && m.sums) m.sums.forEach(b => { if (b) b.disabled = true; });
+  if (m && m.carryEls) m.carryEls.forEach(b => { if (b) b.disabled = true; });
+  const body = $('body-'+col);
+  if (body.querySelector('.col-total')) return;
+  const tag = document.createElement('div');
+  tag.className = 'col-total';
+  const val = S.totals[col];
+  const lab = document.createElement('span');
+  lab.className = 'tl';
+  lab.textContent = 'Total';
+  tag.appendChild(lab);
+  tag.appendChild(document.createTextNode(
+    (col === 'plus' ? '+' : '−') + trim(val, m ? m.maxDec : 0)));
+  body.appendChild(tag);
+}
+
+function trim(v, dec){ return dec > 0 ? v.toFixed(dec) : String(v); }
+
+/* ============================================================
+   final step: bigger total on top, subtract, pick the sign
+   ============================================================ */
+function named(c){ return c === 'plus' ? '+ column' : '− column'; }
+function setPrompt(txt){ const el = $('regroupPrompt'); if (el) el.textContent = txt || ''; }
+
+function maybeOpenFinal(){
+  if (!(S.done.plus && S.done.minus) || S.stage === 'final') return;
+  S.stage = 'final';
+  setStep();
+  const panel = $('final');
+  panel.classList.add('show');
+  renderFinal();
+  panel.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+function renderFinal(){
+  const P = S.totals.plus, N = S.totals.minus;
+  const top = Math.max(P, N), bottom = Math.min(P, N);
+  S.topCol = (P >= N) ? 'plus' : 'minus';
+  S.botCol = (S.topCol === 'plus') ? 'minus' : 'plus';
+  S.answerSign = (P >= N) ? '+' : '−';
+
+  const host = $('finalBody');
+  host.innerHTML = '';
+  S.fin = null;
+  S.finalOrder = [];
+  S.finalPos = -1;
+
+  const probe = buildSubModel(top, bottom);
+  if (worthShortcut(probe)) renderShortcut(host, probe);
+  else renderSubStack(host, top, bottom, false);
+}
+
+/* Only worth taking 1 from both when the top number really is a run of zeros
+   AND the swap clears the borrowing out entirely. If you would still have to
+   regroup afterwards, the trick has not bought anything. */
+function worthShortcut(m){
+  if (m.zeroRun < 2) return false;
+  if (m.bScaled < 1) return false;
+  const adj = buildSubModel((m.tScaled-1)/m.scale, (m.bScaled-1)/m.scale);
+  return !adj.anyBorrow;
+}
+
+/* ---------- take-one-from-both shortcut ---------- */
+function hairline(places){
+  const row = mkRow('rule hairline');
+  row.appendChild(mkCell('op'));
+  for (let j = 0; j < places; j++) row.appendChild(mkCell(''));
+  return row;
+}
+
+function wholeRow(places, digits, op, cls){
+  const row = mkRow(cls || '');
+  row.appendChild(mkCell('op', op || ''));
+  for (let j = places-1; j >= 0; j--){
+    const cell = mkCell('');
+    const d = digits[j];
+    cell.textContent = (d === null || d === undefined) ? '' : String(d);
+    row.appendChild(cell);
+  }
+  return row;
+}
+
+function renderShortcut(host, m){
+  const places = m.places;
+  const t = m.tScaled, b = m.bScaled;
+  const wantTop = digitArray(t-1, places, 0);
+  const wantBot = digitArray(b-1, places, 0);
+
+  const panel = document.createElement('div');
+  panel.className = 'shortcut';
+
+  const p1 = document.createElement('p');
+  p1.className = 'shortcut-note';
+  p1.innerHTML = 'The top number is a string of zeros, so borrowing one place at a time would take forever. Use the <b>take one from both</b> shortcut.';
+  panel.appendChild(p1);
+
+  const p2 = document.createElement('p');
+  p2.className = 'shortcut-note';
+  p2.textContent = 'Ignore the decimal points for a second and read them as whole numbers: ' + t + ' − ' + b +
+                   '. If you take 1 away from both, the gap between them stays exactly the same — and the zeros disappear.';
+  panel.appendChild(p2);
+
+  const grid = document.createElement('div');
+  grid.className = 'shortcut-grid';
+  grid.appendChild(wholeRow(places, m.topD, '', 'from-' + S.topCol));
+  grid.appendChild(wholeRow(places, m.botD, '−', 'from-' + S.botCol));
+  grid.appendChild(hairline(places));
+
+  const arrow = document.createElement('div');
+  arrow.className = 'shortcut-arrow';
+  arrow.textContent = 'take 1 from each';
+  grid.appendChild(arrow);
+
+  const boxes = [];
+  const order = [];
+
+  function inputRow(want, op, cls){
+    const row = mkRow(cls || '');
+    row.appendChild(mkCell('op', op || ''));
+    const made = [];
+    for (let j = places-1; j >= 0; j--){
+      const cell = mkCell('');
+      if (want[j] !== null && want[j] !== undefined){
+        const box = mkBox('', 1);
+        box.placeholder = '·';
+        box._want = String(want[j]);
+        box.addEventListener('input', () => onShortcut(box, box._want));
+        cell.appendChild(box);
+        boxes.push(box);
+        made[j] = box;
+      }
+      row.appendChild(cell);
+    }
+    /* rewriting a number reads left to right, so that is where the cursor goes */
+    for (let j = places-1; j >= 0; j--) if (made[j]) order.push({el: made[j], si: 0});
+    return row;
+  }
+
+  grid.appendChild(inputRow(wantTop, '', ''));
+  grid.appendChild(inputRow(wantBot, '−', ''));
+  grid.appendChild(hairline(places));
+  panel.appendChild(grid);
+  host.appendChild(panel);
+  fitStack(grid, places, false, 104, 5.4);
+
+  S.finalOrder = order;
+  S.finalPos = -1;
+
+  function onShortcut(box, want){
+    box.value = box.value.replace(/\D/g,'').slice(-1);
+    box.classList.remove('ok','bad');
+    if (box.value === '') return;
+    if (box.value === want){
+      box.classList.add('ok');
+      box.readOnly = true;
+      say('');
+      if (boxes.every(b => b.classList.contains('ok'))){
+        const newTop = (t-1)/m.scale, newBot = (b-1)/m.scale;
+        say('That is the same subtraction, with no zeros to borrow through.', 'good');
+        renderSubStack(host, newTop, newBot, true);
+      } else {
+        advanceFinal();
+      }
+    } else {
+      box.classList.add('bad');
+      box.select();
+      miss();
+      say('Count down by one from the whole number above. Only the digits at the end change.', 'bad');
+    }
+  }
+
+  focusStep(0);
+}
+
+/* ---------- the subtraction itself ---------- */
+function regroupStages(m, j){
+  const t = m.topD[j] || 0;
+  const rec = m.borrowIn[j], lend = m.lends[j];
+  if (m.midChain[j]) return [t + 10, t + 9];  /* takes 10, passes 1 on, both at once */
+  if (rec && lend)   return [t - 1, t + 9];   /* lends now, needs its own borrow later */
+  if (lend)          return [t - 1];
+  if (rec)           return [t + 10];
+  return [];
+}
+
+function promptText(m, j, si){
+  const stages = regroupStages(m, j);
+  if (!stages.length) return '';
+  if (m.midChain[j]){
+    return si === 0
+      ? 'This place is a zero, so it takes 10 from the left on the way past.'
+      : 'Now it passes 1 along to its right. Write what is left of it.';
+  }
+  if (m.borrowIn[j] && m.lends[j]){
+    return si === 0
+      ? 'Borrow from this digit — take 1 away and write what is left.'
+      : 'Now this place is short too, so it takes 10 from its left. Write its new value.';
+  }
+  if (m.lends[j]) return 'Borrow from this digit — take 1 away and write what is left.';
+  return 'This place takes 10 from the left. Write its new value — then you can subtract here.';
+}
+
+/* One step = one thing the student writes. A regroup box can appear twice with
+   different stages if it lends early and has to borrow for itself later on. */
+function buildSubOrder(m){
+  const steps = [];
+  const push = (el, si) => { if (el) steps.push({el: el, si: si || 0}); };
+
+  for (let j = 0; j < m.places; j++){
+    if (m.freshBorrow[j]){
+      /* the lender is the nearest digit to the left that is not a zero */
+      let k = j + 1;
+      while (k < m.places - 1 && (m.topD[k] || 0) === 0) k++;
+      push(m.regEls[k], 0);                          /* it gives up 1 */
+      for (let x = k - 1; x > j; x--){               /* zeros it passed through */
+        push(m.regEls[x], 0);
+        push(m.regEls[x], 1);
+      }
+      if (k > j) push(m.regEls[j], m.lends[j] ? 1 : 0);   /* the place that needed it */
+    }
+    if (!m.optional[j]) push(m.resEls[j], 0);
+  }
+  return steps;
+}
+
+function stepDone(st){
+  const el = st && st.el;
+  if (!el || el.disabled) return true;
+  if (el._stages && el._stages.length) return el._si > st.si;
+  return el.classList.contains('ok');
+}
+
+function focusStep(from){
+  const order = S.finalOrder || [];
+  for (let i = Math.max(0, from); i < order.length; i++){
+    if (stepDone(order[i])) continue;
+    S.finalPos = i;
+    const el = order[i].el;
+    el.focus();
+    el.select();
+    /* refocusing the same box for its second stage fires no focus event */
+    if (el._stages && el._stages.length && S.fin) setPrompt(promptText(S.fin, el._place, el._si));
+    return true;
+  }
+  return false;
+}
+
+function advanceFinal(){ focusStep(S.finalPos + 1); }
+
+function renderSubStack(host, top, bottom, viaShortcut){
+  const m = buildSubModel(top, bottom);
+  S.fin = m;
+  m.answerSign = S.answerSign;
+  m.chosenSign = null;
+
+  const wrap = document.createElement('div');
+  wrap.className = 'substack';
+  if (viaShortcut){
+    const note = document.createElement('p');
+    note.className = 'shortcut-note center';
+    note.textContent = 'Put the decimal points back and subtract.';
+    wrap.appendChild(note);
+  }
+
+  const stack = document.createElement('div');
+  stack.className = 'stack';
+  const seq = cellSeq(m);
+  const res = new Array(m.places).fill(null);
+  const reg = new Array(m.places).fill(null);
+
+  /* regroup row */
+  const rRow = mkRow('carry');
+  rRow.appendChild(mkCell('op'));
+  seq.forEach(c => {
+    if (c.t === 'p'){ rRow.appendChild(mkCell('point decimal-spine')); return; }
+    const cell = mkCell('');
+    const box = mkBox('regroup', 2);
+    box._stages = regroupStages(m, c.j);
+    box._si = 0;
+    box._place = c.j;
+    box.addEventListener('input', () => onRegroup(c.j, box, m));
+    box.addEventListener('focus', () => setPrompt(promptText(m, c.j, box._si)));
+    wireNav(box, c.j, res, reg);
+    reg[c.j] = box;
+    cell.appendChild(box);
+    rRow.appendChild(cell);
+  });
+  stack.appendChild(rRow);
+
+  /* the two numbers */
+  const topCells = new Array(m.places).fill(null);
+  [['', m.topD, Math.min(decimalsOf(top), m.maxDec), S.topCol, true],
+   ['−', m.botD, Math.min(decimalsOf(bottom), m.maxDec), S.botCol, false]].forEach(([op, digits, ownDec, src, isTop]) => {
+    const row = mkRow('from-' + src);
+    row.appendChild(mkCell('op', op));
+    seq.forEach(c => {
+      if (c.t === 'p'){ row.appendChild(mkCell('point decimal-spine', '.')); return; }
+      const d = digits[c.j];
+      const annexed = (c.j < m.maxDec - ownDec);
+      const cell = mkCell(annexed ? 'annex' : '', d === null ? '' : String(d));
+      if (isTop) topCells[c.j] = cell;
+      row.appendChild(cell);
+    });
+    stack.appendChild(row);
+  });
+  m.topCells = topCells;
+
+  /* answer */
+  const aRow = mkRow('rule');
+  const signCell = mkCell('op');
+  signCell.id = 'signSlot';
+  aRow.appendChild(signCell);
+  seq.forEach(c => {
+    if (c.t === 'p'){ aRow.appendChild(mkCell('point decimal-spine', '.')); return; }
+    const cell = mkCell('');
+    const box = mkBox('', 1);
+    box.placeholder = m.optional[c.j] ? '' : '·';
+    box.addEventListener('input', () => onResult(c.j, box, m, res, reg));
+    box.addEventListener('focus', () => setPrompt(''));
+    wireNav(box, c.j, res, reg);
+    res[c.j] = box;
+    cell.appendChild(box);
+    aRow.appendChild(cell);
+  });
+  stack.appendChild(aRow);
+  wrap.appendChild(stack);
+
+  const prompt = document.createElement('p');
+  prompt.className = 'regroup-prompt';
+  prompt.id = 'regroupPrompt';
+  wrap.appendChild(prompt);
+
+  const legend = document.createElement('div');
+  legend.className = 'legend';
+  legend.textContent = viaShortcut
+    ? 'Both numbers are 1 smaller than the totals, so the answer is unchanged. Top came from the ' + named(S.topCol) + ', bottom from the ' + named(S.botCol) + '.'
+    : 'Top: ' + trim(top, m.maxDec) + ', the total from the ' + named(S.topCol) +
+      '.   Bottom: ' + trim(bottom, m.maxDec) + ', the total from the ' + named(S.botCol) + '.';
+  wrap.appendChild(legend);
+
+  const sr = document.createElement('div');
+  sr.className = 'signrow hidden';
+  sr.id = 'signRow';
+  const label = document.createElement('span');
+  label.className = 'signq';
+  label.id = 'signQuestion';
+  label.tabIndex = -1;                 /* takes the cursor without lighting up a choice */
+  label.textContent = 'You found ' + trim(m.diff, m.maxDec) + '. Is the answer positive or negative?';
+  sr.appendChild(label);
+  ['+','−'].forEach(sg => {
+    const btn = document.createElement('button');
+    btn.className = 'signbtn'; btn.textContent = sg; btn.type = 'button';
+    btn.dataset.sign = sg;
+    btn.addEventListener('click', () => chooseSign(sg, m));
+    sr.appendChild(btn);
+  });
+  wrap.appendChild(sr);
+
+  host.appendChild(wrap);
+  fitStack(stack, m.places, m.maxDec > 0, 120, 4.4);
+
+  m.resEls = res; m.regEls = reg;
+  m.order = buildSubOrder(m);
+  S.finalOrder = m.order;
+  S.finalPos = -1;
+  focusStep(0);
+}
+
+function onRegroup(place, box, m){
+  box.value = box.value.replace(/\D/g,'').slice(0,2);
+  box.classList.remove('bad');
+  const stages = box._stages || [];
+
+  if (!stages.length){
+    if (box.value === '') return;
+    if (Number(box.value) === (m.topD[place] || 0)){ box.classList.add('ok'); }
+    else { box.classList.add('bad'); box.select(); miss(); say('This place is not part of the regrouping.', 'bad'); }
+    return;
+  }
+  if (box.value === '') return;
+
+  const want = stages[box._si];
+  if (Number(box.value) === want){
+    /* the old digit is no longer the one you subtract from — cross it out */
+    if (m.topCells && m.topCells[place]) m.topCells[place].classList.add('struck');
+    box._si++;
+    say('');
+    if (box._si < stages.length){
+      box.classList.add('mid');
+    } else {
+      box.classList.remove('mid');
+      box.classList.add('ok');
+      box.readOnly = true;
+    }
+    advanceFinal();
+    return;
+  }
+  if (String(want).indexOf(box.value) === 0) return;   /* still typing a two-digit value */
+  box.classList.add('bad');
+  box.select();
+  miss();
+  say('Not that value — read the note under the problem.', 'bad');
+}
+
+function onResult(place, box, m, res, reg){
+  box.value = box.value.replace(/\D/g,'').slice(-1);
+  box.classList.remove('ok','bad');
+  if (box.value === ''){ return; }
+
+  if (Number(box.value) === m.res[place]){
+    box.classList.add('ok');
+    say('');
+    if (!digitsComplete(m)){ advanceFinal(); }
+    else { askSign(m); }
+  } else {
+    box.classList.add('bad');
+    box.select();
+    miss();
+    const t = m.eff[place], b = m.botD[place] || 0;
+    say('Subtract this place again: ' + t + ' − ' + b + '.', 'bad');
+  }
+}
+
+function chooseSign(sg, m){
+  m.chosenSign = sg;
+  document.querySelectorAll('.signbtn').forEach(b => {
+    b.classList.remove('on','ok','bad');
+    if (b.dataset.sign === sg) b.classList.add(sg === m.answerSign ? 'ok' : 'bad');
+  });
+  const slot = $('signSlot');
+  if (slot) slot.textContent = sg;
+  if (sg !== m.answerSign){
+    miss();
+    say('Think about which pile is bigger. The total further from zero decides the sign of the answer.', 'bad');
+  } else {
+    say('');
+    checkFinished();
+  }
+}
+
+function digitsComplete(m){
+  return m.resEls.every((b,j) => {
+    if (!b) return true;
+    if (m.optional[j]) return b.value === '' || Number(b.value) === m.res[j];
+    return b.classList.contains('ok');
+  });
+}
+
+/* the digits are settled — now the only thing left is the sign */
+function askSign(m){
+  const row = $('signRow');
+  if (!row) return;
+  m.resEls.forEach(b => { if (b) b.disabled = true; });
+  m.regEls.forEach(b => { if (b) b.disabled = true; });
+  if (row.classList.contains('hidden')){
+    row.classList.remove('hidden');
+    row.scrollIntoView({behavior:'smooth', block:'nearest'});
+  }
+  const q = $('signQuestion');
+  if (q) q.focus();
+  say('You have the size of the answer: ' + trim(m.diff, m.maxDec) + '. Now decide whether it is positive or negative.', 'tip');
+}
+
+function checkFinished(){
+  const m = S.fin;
+  if (!m || S.finished) return;
+  if (!digitsComplete(m) || m.chosenSign !== m.answerSign) return;
+
+  S.finished = true;
+  S.score++;
+  if (S.misses === 0) S.clean++;
+  updateScore();
+  m.resEls.forEach(b => { if (b) b.disabled = true; });
+  m.regEls.forEach(b => { if (b) b.disabled = true; });
+  const answer = (m.answerSign === '−' ? '−' : '') + trim(m.diff, m.maxDec);
+
+  if (!S.endless && S.score >= TARGET_CORRECT){
+    S.roundOver = true;
+    say('Correct — the answer is ' + answer + '. That is all ' + TARGET_CORRECT + ' problems!', 'good');
+    setTimeout(() => showSubmitCard(true), 900);
+    return;
+  }
+  say('Correct — the answer is ' + answer + '. Press Enter for a new problem.', 'good');
+}
+
+function updateScore(){
+  $('score').textContent = S.endless
+    ? 'Solved: ' + S.score
+    : 'Solved: ' + Math.min(S.score, TARGET_CORRECT) + ' / ' + TARGET_CORRECT;
+}
+
+/* ============================================================
+   end of the round: recap + Google Form
+   ============================================================ */
+function showSubmitCard(completed){
+  S.roundOver = true;
+  $('drill').style.display = 'none';
+  $('compose').style.display = 'none';
+  $('submitCard').classList.add('show');
+
+  $('submitHead').textContent = completed
+    ? S.score + ' Completed Problems!'
+    : S.score + (S.score === 1 ? ' problem solved' : ' problems solved');
+  $('submitNote').textContent = 'Enter your period and name to submit.';
+
+  $('recap').innerHTML =
+    '<div>Solved<b>' + S.score + '</b></div>' +
+    '<div>Clean solves<b class="' + (S.clean === S.score && S.score > 0 ? 'pb' : '') + '">' +
+      S.clean + ' / ' + S.score + '</b></div>' +
+    '<div>Slips<b>' + S.slips + '</b></div>';
+
+  $('formScore').value = S.score;
+  $('submitCard').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+function backToDrill(){
+  S.endless = true;
+  S.roundOver = false;
+  $('submitCard').classList.remove('show');
+  $('drill').style.display = '';
+  $('compose').style.display = '';
+  updateScore();
+  newProblem();
+  refitAll();
+}
+
+/* ============================================================
+   wiring
+   ============================================================ */
+['plus','minus'].forEach(col => {
+  const card = $('col-'+col);
+  card.addEventListener('click', () => { if (S.picked) placeChip(S.picked, col); });
+  card.addEventListener('dragover', e => { if (S.stage==='place'){ e.preventDefault(); card.classList.add('hover'); } });
+  card.addEventListener('dragleave', () => card.classList.remove('hover'));
+  card.addEventListener('drop', e => {
+    e.preventDefault(); card.classList.remove('hover');
+    const id = e.dataTransfer.getData('text/plain') || S.picked;
+    if (id) placeChip(id, col);
+  });
+});
+
+$('newBtn').addEventListener('click', () => { if (S.roundOver) backToDrill(); else newProblem(); });
+$('startBtn').addEventListener('click', startCustom);
+$('exprInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter'){ e.preventDefault(); startCustom(); }
+});
+$('exprInput').addEventListener('input', () => {
+  if ($('exprHint').classList.contains('err')) setHint(DEFAULT_HINT, false);
+});
+document.addEventListener('keydown', e => {
+  if (e.target === $('exprInput')) return;
+  if (e.target && e.target.closest && e.target.closest('#submitCard')) return;
+  if (e.key === 'Enter' && S.finished && !S.roundOver) newProblem();
+});
+
+$('gform').addEventListener('submit', () => {
+  /* Period, last name, first name, clean solves — rebuilt from the separate
+     fields each time, so a retry never stacks the text twice. */
+  $('studentName').value =
+    'Period ' + $('studentPeriod').value.trim() +
+    ' \u2014 ' + $('lastName').value.trim() +
+    ' \u2014 ' + $('firstName').value.trim() +
+    ' \u2014 ' + S.clean + ' clean solves' +
+    ' \u2014 ' + DRILL_NAME;
+  $('formScore').value = S.score;
+  submitted = true;
+});
+
+$('submitEarlyBtn').addEventListener('click', () => {
+  if (S.score > 0) showSubmitCard(false);
+  else say('Finish at least one problem before you submit.', 'bad');
+});
+$('keepGoingBtn').addEventListener('click', backToDrill);
+
+updateScore();
+newProblem();
+</script>
+</body>
+</html>
